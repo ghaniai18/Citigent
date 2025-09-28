@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Citigent – Citizen Agent </title>
+    <link rel="icon" type="image/png" href="favicon.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <style>
+        /* --- Dark/Light Theme Variables (for Bootstrap/Chat Component) --- */
+        :root{
+            /* LIGHT MODE (Good contrast) */
+            --primary:#0d6efd;--accent:#0ea5e9;
+            --bg-light:#f8fafc;--text-dark:#1e293b;
+            --card-bg:#ffffff;--card-shadow: 0 6px 20px rgba(0,0,0,0.08);
+            --top-pill-bg: #f1f5f9;--top-pill-border: #e2e8f0;
+            --top-pill-caret-bg: #e2e8f0;--hero-gradient: linear-gradient(180deg,#e0f2fe 0%,#ffffff 100%);
+            --hero-p-color: #475569;--bottom-bar-bg: #f9fafb;
+            --bottom-bar-border: #e2e8f0;--input-bg: #ffffff;
+            --input-border: #e2e8f0;--icon-btn-small-bg: #e2e8f0;
+            --icon-btn-small-color: #334155;
+        }
+        html.dark{
+            /* DARK MODE (More Blackish/Darker Gray theme) */
+            --primary:#60a5fa; /* A brighter blue for contrast on black */
+            --accent:#38bdf8;
+            --bg-light:#121212; /* Very dark background */
+            --text-dark:#e0e0e0; /* Lighter text for black background */
+            --card-bg:#1e1e1e; /* Dark panel background */
+            --card-shadow: 0 6px 20px rgba(0,0,0,0.5); /* Stronger shadow */
+            --top-pill-bg: #2d2d2d;
+            --top-pill-border: #444444;
+            --top-pill-caret-bg: #2d2d2d;
+            --hero-gradient: linear-gradient(180deg,#2563eb 0%,#1e1e1e 100%); /* Blue to Dark Gray */
+            --hero-p-color: #bdbdbd;
+            --bottom-bar-bg: #1e1e1e;
+            --bottom-bar-border: #444444;
+            --input-bg: #2d2d2d;
+            --input-border: #444444;
+            --icon-btn-small-bg: #2d2d2d;
+            --icon-btn-small-color: #e0e0e0;
+        }
+
+        /* Base styles using variables */
+        html, body {
+            height: 100%; margin: 0; 
+            font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* Original Chat UI Styles adapted for theme variables */
+        .wrap { min-height: calc(100vh - 96px); display:flex; align-items:center; justify-content:center; padding:28px; }
+        .panel {
+            width:100%; max-width:1020px; border-radius:20px;
+            background: var(--card-bg); box-shadow: var(--card-shadow);
+            overflow:hidden; position:relative; border:1px solid var(--top-pill-border);
+            transition: background-color 0.3s, box-shadow 0.3s, border-color 0.3s;
+        }
+        .hero { 
+            padding:40px 24px 20px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+            background: var(--hero-gradient); position:relative;
+        }
+        .hero::before { /* Background image */
+            content:'';position:absolute;inset:0;
+            background-image:url('hk.jpg'); background-size:cover;background-position:center;
+            opacity:0.08;z-index:0;
+        }
+        .top-bar { /* Overridden for chat panel context */
+            z-index:2; display:flex; justify-content:center; width:100%; max-width:760px; margin-bottom:12px;
+        }
+        .top-pill {
+            display:flex;gap:10px;align-items:center;
+            background:var(--top-pill-bg); border-radius:999px; padding:8px 14px;
+            color:var(--text-dark); border:1px solid var(--top-pill-border);
+            box-shadow:0 4px 12px rgba(0,0,0,0.05); cursor:pointer;user-select:none;
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .top-pill .title {font-weight:600;}
+        .top-pill .caret { 
+            display:inline-flex;align-items:center;justify-content:center; width:30px;height:30px;
+            border-radius:999px; background:var(--top-pill-caret-bg); 
+            transition: background-color 0.3s;
+        }
+        .types-panel{position:absolute;top:110px;left:50%; transform:translateX(-50%); z-index:3;width:88%;max-width:760px; display:none;justify-content:center;padding:12px;}
+        .types-box{ 
+            background:var(--bg-light); border-radius:12px;padding:10px 12px; display:flex;gap:10px;flex-wrap:wrap; 
+            justify-content:center; border:1px solid var(--top-pill-border); 
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .type-pill{ color:var(--text-dark); background:var(--card-bg); padding:8px 12px; border-radius:999px; font-weight:500; border:1px solid var(--top-pill-border); cursor:pointer; transition:all .16s ease; }
+        .type-pill:hover{background:var(--accent);color:white; border-color:var(--accent);}
+        .hero h2{ z-index:2;margin:0; font-size:1.4rem;font-weight:700; color:var(--primary); text-align:center; }
+        .hero p{ z-index:2;margin:0; max-width:760px; color:var(--hero-p-color); text-align:center; font-size:1rem; }
+        .suggestions { z-index:2;display:flex;gap:18px; align-items:center;justify-content:center; margin-top:18px;flex-wrap:wrap; }
+        .suggest-item{ display:flex;flex-direction:column;align-items:center; gap:8px;cursor:pointer;width:86px;text-align:center; color:var(--text-dark);text-decoration:none; }
+        .avatar{ width:66px;height:66px;border-radius:50%; background:linear-gradient(135deg,#0ea5e9,#38bdf8); display:flex;align-items:center;justify-content:center; font-weight:700;color:white;font-size:0.95rem; border:3px solid var(--top-pill-border); }
+        .s-label{font-size:0.85rem;}
+        .bottom-bar{ 
+            z-index:4;display:flex;align-items:center; gap:12px;padding:14px 18px; border-top:1px solid var(--bottom-bar-border); background:var(--bottom-bar-bg); 
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .input-box{ 
+            flex:1;display:flex;align-items:center;gap:10px; background:var(--input-bg);padding:8px 12px; 
+            border-radius:999px;border:1px solid var(--input-border);
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .input-box i { color:var(--primary); font-size:18px; }
+        .input-box input{ background:transparent;border:none;outline:none; color:var(--text-dark);width:100%;font-size:1rem; padding:6px 4px; }
+        .icon-btn{ width:44px;height:44px;display:inline-flex; align-items:center;justify-content:center; border-radius:12px;color:white; background:var(--primary);border:none; cursor:pointer;transition:transform .12s ease; }
+        .icon-btn.small{ 
+            width:40px;height:40px;border-radius:10px; background:var(--icon-btn-small-bg);color:var(--icon-btn-small-color); 
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .icon-btn:active{transform:scale(.96);}
+
+        /* Theme toggle animation */
+        .rotate {
+            transition: transform 0.4s ease;
+            transform: rotate(360deg);
+        }
+
+        /* Language Dropdown Animation */
+        .dropdown-enter { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+        .dropdown-enter-active { opacity: 1; transform: translateY(0); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: auto; }
+        .dropdown-leave { opacity: 1; transform: translateY(0); }
+        .dropdown-leave-active { opacity: 0; transform: translateY(-8px); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; }
+
+        /* Chat messages area */
+        .chat-messages {
+            height: 400px;
+            overflow-y: auto;
+            padding: 20px;
+            display: none; /* Initially hidden */
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .user-message {
+            align-self: flex-end;
+            background-color: var(--primary);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .bot-message {
+            align-self: flex-start;
+            background-color: var(--top-pill-bg);
+            color: var(--text-dark);
+            border-bottom-left-radius: 4px;
+        }
+        
+        .typing-indicator {
+            display: none;
+            align-self: flex-start;
+            background-color: var(--top-pill-bg);
+            color: var(--text-dark);
+            padding: 12px 16px;
+            border-radius: 18px;
+            border-bottom-left-radius: 4px;
+            max-width: 80px;
+        }
+        
+        .typing-dots {
+            display: flex;
+            gap: 4px;
+        }
+        
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--text-dark);
+            animation: typing 1.4s infinite ease-in-out;
+        }
+        
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Auto-scroll indicator */
+        .auto-scroll-indicator {
+            position: absolute;
+            bottom: 80px;
+            right: 20px;
+            background-color: var(--primary);
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 10;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .auto-scroll-indicator.visible {
+            opacity: 1;
+        }
+        
+        .auto-scroll-indicator.active {
+            background-color: var(--accent);
+        }
+
+        /* Degraded Mode Toggle */
+        .degraded-toggle {
+            padding: 12px 18px;
+            border-top: 1px solid var(--bottom-bar-border);
+            background: var(--bottom-bar-bg);
+            display: flex !important; /* Force display */
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background-color 0.3s, border-color 0.3s;
+            min-height: 48px; /* Ensure visibility */
+        }
+
+        .degraded-checkbox {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .degraded-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: var(--text-dark);
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.3s;
+        }
+
+        .degraded-label:hover {
+            color: var(--primary);
+        }
+
+        .degraded-label i {
+            font-size: 0.9rem;
+        }
+
+        /* Visual indicator when degraded mode is active */
+        .degraded-toggle.active {
+            background: linear-gradient(135deg, #ffa500, #ff8c00);
+        }
+
+        .degraded-toggle.active .degraded-label {
+            color: white;
+            font-weight: 600;
+        }
+
+        .degraded-toggle.active .degraded-label i {
+            animation: spin 2s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width:800px){ 
+            .panel{ margin:8px; } 
+            .hero{ padding:28px 16px; } 
+            .types-panel{ top:140px; } 
+            .chat-messages { height: 300px; }
+        }
+    </style>
+</head>
+<body class="bg-white text-gray-900 dark:bg-gray-900 dark:text-gray-100">
+
+    <header class="fixed top-0 left-0 w-full z-50 backdrop-blur-md bg-white/70 dark:bg-gray-800/70 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+
+                <div class="flex-shrink-0 flex items-center">
+                    <img class="h-9 w-auto" src="rlogo.png" alt="Logo"  onclick="location.reload()">
+
+                </div>
+                
+
+                <nav class="hidden md:flex space-x-10 text-base font-semibold" id="navLinks">
+                    <a href="#" data-key="home" class="hover:text-blue-500">Home</a>
+                    <a href="#" data-key="blog" class="hover:text-blue-500">Blog</a>
+                    <a href="#" data-key="features" class="hover:text-blue-500">Features</a>
+                    <a href="#" data-key="more" class="hover:text-blue-500">More</a>
+                </nav>
+
+                <div class="flex items-center space-x-4 relative">
+                    
+                    <div class="relative">
+                        <button id="langBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border bg-gray-100 dark:bg-gray-700 dark:border-gray-600 shadow-sm hover:shadow-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 text-sm">
+                            <span id="langFlag" class="text-base">🇬🇧</span> 
+                            <span id="langText" class="text-sm font-medium">English</span>
+                            <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+
+                        <div id="langMenu" class="absolute right-0 mt-2 w-40 bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-xl shadow-lg dropdown-enter hidden">
+                            <button class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center gap-2 text-sm" data-lang="en" data-flag="🇬🇧">
+                                🇬🇧 English
+                            </button>
+                            <button class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center gap-2 text-sm" data-lang="ur" data-flag="🇵🇰">
+                                🇵🇰 Urdu
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="themeToggle" class="p-2.5 rounded-full bg-gray-200 dark:bg-gray-700 shadow-sm hover:shadow-md transition-all duration-300 text-lg flex items-center justify-center">
+                        🌙
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="pt-24">
+        <div class="wrap">
+            <div class="panel">
+                <div class="hero" id="heroSection">
+                    <div class="top-bar">
+                        <div class="top-pill" id="topPill" title="Show / hide chatbot types">
+                            <div class="title">Citizen Service Agent</div>
+                            <div class="caret"><i class="bi bi-chevron-down" id="pillIcon"></i></div>
+                        </div>
+                    </div>
+
+                    <div class="types-panel" id="typesPanel">
+                        <div class="types-box">
+                            <div class="type-pill" data-val="Financial">Finance</div>
+                            <div class="type-pill" data-val="Transport">Transport</div>
+                            <div class="type-pill" data-val="LDA">LDA</div>
+                           </div>
+                    </div>
+
+                    <h2 id="chatTitle" data-en="How can I assist you?">How can I assist you?</h2>
+                    <p id="chatDesc" data-en="Select a chatbot type or try one of the suggestions below.">Select a chatbot type or try one of the suggestions below.</p>
+                    <div class="suggestions">
+                        
+                      <a class="suggest-item" data-text="Financial assistance schemes">
+                            <div class="avatar" style="background:linear-gradient(135deg,#14b8a6,#2dd4bf)">FN</div>
+                            <div class="s-label">Finance</div>
+                        </a>
+                        <a class="suggest-item" data-text="Free Transport card">
+                            <div class="avatar" style="background:linear-gradient(135deg,#f97316,#facc15)">TR</div>
+                            <div class="s-label">Transport</div>
+                        </a>
+                        <a class="suggest-item" data-text="Apply for Lahore Development AUthority">
+                            <div class="avatar" style="background:linear-gradient(135deg,#ec4899,#f472b6)">LDA</div>
+                            <div class="s-label">LDA</div>
+                        </a>
+                        
+                    </div>
+                </div>
+                
+                <!-- Chat messages area -->
+                <div class="chat-messages" id="chatMessages">
+                    <!-- Messages will be added here dynamically -->
+                    <div class="typing-indicator" id="typingIndicator">
+                        <div class="typing-dots">
+                            <div class="typing-dot"></div>
+                            <div class="typing-dot"></div>
+                            <div class="typing-dot"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Auto-scroll indicator -->
+                <div class="auto-scroll-indicator" id="autoScrollIndicator" title="Scroll to bottom">
+                    <i class="bi bi-chevron-down"></i>
+                </div>
+
+                <div class="bottom-bar">
+                    <div class="input-box">
+                        <i class="bi bi-chat-dots-fill"></i>
+                        <input id="assistInput" placeholder="How can I assist you?" data-en="How can I assist you?">
+                     </div>
+                    <button class="icon-btn" id="voiceBtn" title="Voice"><i class="bi bi-mic-fill"></i></button>
+                    <button class="icon-btn" id="sendBtn" title="Send"><i class="bi bi-send-fill"></i></button>
+                </div>
+                
+                <!-- Degraded Mode Toggle -->
+                <div class="degraded-toggle">
+                    <input type="checkbox" id="degradedToggle" class="degraded-checkbox">
+                    <label for="degradedToggle" class="degraded-label">
+                        <i class="bi bi-gear-fill"></i>
+                        Use Degraded Mode
+                    </label>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Language translations
+        const translations = {
+            en: { 
+                home: "Home", blog: "Blog", features: "Features", more: "More",
+                chat_title: "How can I assist you?",
+                chat_desc: "Select a chatbot type or try one of the suggestions below.",
+                chat_input_placeholder: "How can I assist you?",
+                // Add more keys as needed
+            },
+            ur: { 
+                home: "ہوم", blog: "بلاگ", features: "خصوصیات", more: "مزید",
+                chat_title: "میں آپ کی کیسے مدد کر سکتا ہوں؟",
+                chat_desc: "ایک چیٹ بوٹ کی قسم منتخب کریں یا نیچے دی گئی تجاویز میں سے کوئی ایک آزمائیں۔",
+                chat_input_placeholder: "میں آپ کی کیسے مدد کر سکتا ہوں؟",
+                // Add more keys as needed
+            }
+        };
+
+        // --- HEADER AND THEME LOGIC ---
+        const themeToggle = document.getElementById('themeToggle');
+        const html = document.documentElement;
+        const langBtn = document.getElementById("langBtn");
+        const langMenu = document.getElementById("langMenu");
+        const langText = document.getElementById("langText");
+        const langFlag = document.getElementById("langFlag");
+        const navLinks = document.querySelectorAll("#navLinks a");
+
+        // CHAT UI Elements for translation
+        const chatTitle = document.getElementById('chatTitle');
+        const chatDesc = document.getElementById('chatDesc');
+        const assistInput = document.getElementById('assistInput');
+        
+        // Chat elements
+        const heroSection = document.getElementById('heroSection');
+        const chatMessages = document.getElementById('chatMessages');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const autoScrollIndicator = document.getElementById('autoScrollIndicator');
+        const degradedToggle = document.getElementById('degradedToggle');
+        
+        let langOpen = false;
+        let autoScrollEnabled = true;
+        let messageCount = 0;
+
+        // Backend integration - Session management
+        let sessionId = localStorage.getItem("session_id");
+        if (!sessionId) {
+            sessionId = "sess_" + Math.random().toString(36).substring(2, 10);
+            localStorage.setItem("session_id", sessionId);
+        }
+
+        // Function to update all text on the page
+        function updateLanguage(lang) {
+            // 1. Update Header Navigation
+            navLinks.forEach(link => {
+                const key = link.dataset.key;
+                link.textContent = translations[lang][key];
+            });
+            
+            // 2. Update Main Chat Content
+            chatTitle.textContent = translations[lang].chat_title;
+            chatDesc.textContent = translations[lang].chat_desc;
+            
+            // 3. Update Input Placeholder
+            // We save the placeholder to its data-attribute if it's currently showing
+            const currentPlaceholder = assistInput.dataset.oldPlaceholder || assistInput.placeholder;
+            if (currentPlaceholder === assistInput.dataset.en || currentPlaceholder === translations['ur'].chat_input_placeholder) {
+                 assistInput.placeholder = translations[lang].chat_input_placeholder;
+            }
+            assistInput.dataset.en = translations[lang].chat_input_placeholder;
+        }
+
+        // Auto-scroll functionality
+        function scrollToBottom() {
+            if (autoScrollEnabled) {
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                autoScrollIndicator.classList.remove('visible');
+            }
+        }
+        
+        function checkAutoScroll() {
+            const threshold = 100; // pixels from bottom
+            const isNearBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight <= threshold;
+            
+            if (isNearBottom) {
+                autoScrollEnabled = true;
+                autoScrollIndicator.classList.remove('visible');
+            } else {
+                autoScrollEnabled = false;
+                autoScrollIndicator.classList.add('visible');
+            }
+            
+            autoScrollIndicator.classList.toggle('active', autoScrollEnabled);
+        }
+        
+        // Add message to chat
+        function addMessage(text, isUser = false) {
+            // Show chat messages area if it's the first message
+            if (messageCount === 0) {
+                heroSection.style.display = 'none';
+                chatMessages.style.display = 'flex';
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user-message' : 'bot-message'}`;
+            messageDiv.textContent = text;
+            
+            // Insert before typing indicator
+            chatMessages.insertBefore(messageDiv, typingIndicator);
+            messageCount++;
+            
+            // Scroll to bottom after a short delay to allow DOM to update
+            setTimeout(scrollToBottom, 50);
+        }
+        
+        // Send message to backend API
+        async function sendMessageToBackend(userMessage, serviceId = null) {
+            // Show typing indicator
+            typingIndicator.style.display = 'flex';
+            scrollToBottom();
+            
+            try {
+                const payload = { 
+                session_id: sessionId, 
+                message: userMessage, 
+                degraded: degradedToggle.checked   
+                };
+                if (serviceId) payload.service_id = serviceId;
+                
+                // Debug logging
+                console.log('Sending payload:', payload);
+
+                const res = await fetch("/ask", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) throw new Error("Server error");
+                const data = await res.json();
+                
+                // Hide typing indicator
+                typingIndicator.style.display = 'none';
+                
+                // Add bot response with service metadata
+                addMessageWithMeta(data.reply, false, {
+                    mode: data.mode || "rag", 
+                    service: data.service || "general"
+                });
+                
+            } catch (err) {
+                // Hide typing indicator
+                typingIndicator.style.display = 'none';
+                
+                // Add error message
+                addMessage("❌ Unable to reach server. Please check your connection.", false, {
+                    mode: "error", 
+                    service: "none"
+                });
+                console.error("Backend communication error:", err);
+            }
+        }
+
+        // Add message with metadata (like service info)
+        function addMessageWithMeta(text, isUser = false, meta = {}) {
+            // Show chat messages area if it's the first message
+            if (messageCount === 0) {
+                heroSection.style.display = 'none';
+                chatMessages.style.display = 'flex';
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user-message' : 'bot-message'}`;
+            messageDiv.textContent = text;
+            
+            // Add service metadata for bot messages
+            if (!isUser && meta.mode && meta.service) {
+                const metaDiv = document.createElement('div');
+                metaDiv.style.fontSize = '0.65rem';
+                metaDiv.style.marginTop = '4px';
+                metaDiv.style.color = 'rgba(255, 255, 255, 0.7)';
+                metaDiv.textContent = `Mode: ${meta.mode} | Service: ${meta.service}`;
+                messageDiv.appendChild(metaDiv);
+            }
+            
+            // Insert before typing indicator
+            chatMessages.insertBefore(messageDiv, typingIndicator);
+            messageCount++;
+            
+            // Scroll to bottom after a short delay to allow DOM to update
+            setTimeout(scrollToBottom, 50);
+        }
+
+        // Theme toggle
+        themeToggle.addEventListener('click', () => {
+            themeToggle.classList.add("rotate");
+
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                // Update Tailwind body classes for light mode
+                document.body.classList.replace('dark:bg-gray-900', 'bg-white');
+                document.body.classList.replace('dark:text-gray-100', 'text-gray-900');
+                setTimeout(() => { themeToggle.textContent = '🌙'; }, 200);
+            } else {
+                html.classList.add('dark');
+                // Update Tailwind body classes for dark mode (using the new darker background)
+                document.body.classList.replace('bg-white', 'dark:bg-gray-900');
+                document.body.classList.replace('text-gray-900', 'dark:text-gray-100');
+                setTimeout(() => { themeToggle.textContent = '☀'; }, 200);
+            }
+
+            setTimeout(() => { themeToggle.classList.remove("rotate"); }, 400);
+        });
+
+        // Language Dropdown Toggle
+        langBtn.addEventListener("click", () => {
+            if (!langOpen) {
+                langMenu.classList.remove("hidden","dropdown-leave","dropdown-leave-active");
+                langMenu.classList.add("dropdown-enter-active");
+                setTimeout(() => { langMenu.classList.remove("dropdown-enter","dropdown-enter-active"); }, 200);
+            } else {
+                langMenu.classList.add("dropdown-leave-active");
+                setTimeout(() => {
+                    langMenu.classList.add("hidden","dropdown-enter");
+                    langMenu.classList.remove("dropdown-leave-active");
+                }, 200);
+            }
+            langOpen = !langOpen;
+        });
+
+        // Language Selection
+        langMenu.querySelectorAll("button").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const selectedLang = btn.dataset.lang;
+                langText.textContent = btn.textContent.trim().split(" ")[1];
+                langFlag.textContent = btn.dataset.flag;
+                
+                updateLanguage(selectedLang); // <<< IMPORTANT: Update chat content here
+
+                langOpen = false;
+                langMenu.classList.add("hidden","dropdown-enter");
+            });
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener("click", (e) => {
+            if (!langBtn.contains(e.target) && !langMenu.contains(e.target) && langOpen) {
+                langMenu.classList.add("dropdown-leave-active");
+                setTimeout(() => {
+                    langMenu.classList.add("hidden","dropdown-enter");
+                    langMenu.classList.remove("dropdown-leave-active");
+                    langOpen = false;
+                }, 200);
+            }
+        });
+
+        // --- CHAT UI LOGIC (from Code 1) ---
+        const topPill = document.getElementById('topPill');
+        const typesPanel = document.getElementById('typesPanel');
+        const pillIcon = document.getElementById('pillIcon');
+        // assistInput is already defined above
+        const sendBtn = document.getElementById('sendBtn');
+
+        // Toggle types panel
+        topPill.addEventListener('click', () => {
+            const open = typesPanel.style.display === 'flex';
+            typesPanel.style.display = open ? 'none' : 'flex';
+            pillIcon.classList.toggle('bi-chevron-up', !open);
+            pillIcon.classList.toggle('bi-chevron-down', open);
+        });
+
+        // Type pill click
+        document.querySelectorAll('.type-pill').forEach(p => {
+            p.addEventListener('click', () => {
+                const serviceId = p.dataset.val;
+                const message = serviceId + " chatbot";
+                
+                // Add user message to chat
+                addMessage(message, true);
+                
+                // Send to backend with service ID
+                sendMessageToBackend(message, serviceId);
+                
+                // Close types panel
+                typesPanel.style.display = 'none';
+                pillIcon.classList.add('bi-chevron-down');
+                pillIcon.classList.remove('bi-chevron-up');
+            });
+        });
+
+        // Suggestions click
+        document.querySelectorAll('.suggest-item').forEach(s => {
+            s.addEventListener('click', () => {
+                const message = s.dataset.text || s.querySelector('.s-label').innerText;
+                
+                // Add user message to chat
+                addMessage(message, true);
+                
+                // Send to backend
+                sendMessageToBackend(message);
+            });
+        });
+
+        // Input placeholder handling (now works with data-en attribute)
+        assistInput.addEventListener('focus', function() {
+            if (this.placeholder.trim() !== "") {
+                 this.dataset.oldPlaceholder = this.placeholder; // Save the current language's placeholder
+            }
+            this.placeholder = "";
+        });
+        assistInput.addEventListener('blur', function() {
+            if (this.value.trim() === "") {
+                const currentLang = langText.textContent.trim() === 'Urdu' ? 'ur' : 'en';
+                this.placeholder = translations[currentLang].chat_input_placeholder;
+                // Clear the saved oldPlaceholder once it's set back
+                delete this.dataset.oldPlaceholder;
+            }
+        });
+
+        // Press Enter to send
+        assistInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                sendBtn.click();
+            }
+        });
+
+        // Send button functionality
+        sendBtn.addEventListener('click', () => {
+            const val = assistInput.value.trim();
+            if (!val) {
+                assistInput.animate([{transform:'translateX(-6px)'},{transform:'translateX(0)'}],{duration:120});
+                assistInput.focus();
+                return;
+            }
+            
+            // Add user message to chat
+            addMessage(val, true);
+            
+            // Clear input
+            assistInput.value = '';
+            
+            // Send to backend
+            sendMessageToBackend(val);
+        });
+
+        // Auto-scroll indicator click
+        autoScrollIndicator.addEventListener('click', () => {
+            autoScrollEnabled = true;
+            scrollToBottom();
+        });
+
+        // Monitor scroll position
+        chatMessages.addEventListener('scroll', checkAutoScroll);
+        
+        // Degraded toggle visual feedback
+        degradedToggle.addEventListener('change', function() {
+            const toggleContainer = document.querySelector('.degraded-toggle');
+            if (this.checked) {
+                toggleContainer.classList.add('active');
+                console.log('Degraded mode: ON');
+            } else {
+                toggleContainer.classList.remove('active');
+                console.log('Degraded mode: OFF');
+            }
+        });
+        
+        // Initialize focus on input field
+        assistInput.focus();
+    </script>
+</body>
+</html>
